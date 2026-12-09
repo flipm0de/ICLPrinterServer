@@ -69,12 +69,13 @@ namespace ICLPrinterServer
             while (true) {
                 var buffer = new byte [1024];
                 int received = 0;
-                
+                var timedOut = false;
+
                 try {
                     received = stream.Read (buffer, 0, buffer.Length);
                 } catch (IOException ioEx) when (ioEx.InnerException is SocketException socketEx && socketEx.SocketErrorCode == SocketError.TimedOut) {
                     // Read timeout is normal - just means no data available
-                    received = 0;
+                    timedOut = true;
                 } catch (IOException ioEx) {
                     Console.ForegroundColor = ConsoleColor.Red;
                     Console.WriteLine ($"IO Exception: {ioEx.Message}");
@@ -87,17 +88,19 @@ namespace ICLPrinterServer
                     break; // Exit loop on unexpected errors
                 }
 
+                // Read returns 0 without a timeout only when the client closed the connection; looping on it
+                // would keep a processor core busy until the idle timeout
+                if (received == 0 && !timedOut) {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine ("Disconnected.");
+                    Console.ResetColor ();
+                    return;
+                }
+
                 if (received == 0) {
                     if (lastDataReceived.AddSeconds (20) < DateTime.Now) {
                         Console.ForegroundColor = ConsoleColor.Yellow;
                         Console.WriteLine ($"Idle timeout reached for {client.Client.RemoteEndPoint}");
-                        Console.ResetColor ();
-                        return;
-                    }
-
-                    if (!client.Connected) {
-                        Console.ForegroundColor = ConsoleColor.Red;
-                        Console.WriteLine ("Disconnected.");
                         Console.ResetColor ();
                         return;
                     }

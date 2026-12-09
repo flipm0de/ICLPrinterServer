@@ -34,7 +34,8 @@ namespace ICLPrinterServer
                     // Run each client connection asynchronously so we can accept new connections
                     _ = Task.Run (() => {
                         try {
-                            new PrinterServer (client).Run ();
+                            using (client)
+                                new PrinterServer (client).Run ();
                         } catch (Exception ex) {
                             Console.ForegroundColor = ConsoleColor.Red;
                             Console.WriteLine ($"Error handling client: {ex.Message}");
